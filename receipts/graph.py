@@ -57,7 +57,7 @@ def build_workflow(
                 state["receipt_id"],
             )
             return {"receipt": receipt}
-        except Exception as exc:
+        except (RuntimeError, TypeError, ValueError) as exc:
             return {
                 "error": str(exc),
                 "status": "error",

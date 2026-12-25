@@ -1,15 +1,23 @@
 from datetime import date
 from decimal import Decimal
-from typing import Optional
+from typing import Literal, Optional
 
 from pydantic import BaseModel, Field
 
 
 class LineItem(BaseModel):
     description: str = Field(description="Description of the line item")
-    quantity: int = Field(gt=0, description="Quantity of the item")
-    unit_price: Decimal = Field(gt=0, description="Unit price of the item")
-    total_price: Decimal = Field(gt=0, description="Total price for the line item")
+    quantity: int = Field(
+        gt=0,
+        description="Quantity of the item",
+    )
+    total_price: Decimal = Field(
+        gt=0,
+        description="Total price for the line item",
+    )
+    # unit_price: Decimal = Field(
+    #     total_price / quantity, gt=0, description="Unit price of the item"
+    # )
 
 
 class Receipt(BaseModel):
@@ -44,3 +52,14 @@ class ReviewDecision(BaseModel):
     reviewer_comments: Optional[str] = Field(  # noqa: UP045
         default=None, description="Comments from the reviewer regarding the decision"
     )
+
+
+class CategoryDecision(BaseModel):
+    category: Literal[
+        "restaurant",
+        "travel",
+        "office",
+        "groceries",
+        "other",
+    ] = Field(description="Category assigned to the receipt")
+    confidence_score: float = Field(ge=0, le=1, description="Confidence score of the categorization (0 to 1)")

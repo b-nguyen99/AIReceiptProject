@@ -1,6 +1,7 @@
 import json
 import os
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
@@ -28,7 +29,7 @@ class RagResult(BaseModel):
 def init_rag_db(db_path: str) -> None:
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
 
-    with sqlite3.connect(db_path) as connection:
+    with closing(sqlite3.connect(db_path)) as connection:
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS rag_chunks (
@@ -89,34 +90,35 @@ def index_policy(
 
     embedding_client = client or OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-    with sqlite3.connect(db_path) as connection:
-        connection.execute("DELETE FROM rag_chunks WHERE source_type = 'policy'")
+    with closing(sqlite3.connect(db_path)) as connection:
+        with connection:
+            connection.execute("DELETE FROM rag_chunks WHERE source_type = 'policy'")
 
-        for index, chunk in enumerate(chunks):
-            vector = embed_text(
-                chunk,
-                client=embedding_client,
-                model=model,
-            )
-
-            connection.execute(
-                """
-                INSERT INTO rag_chunks (
-                    chunk_id,
-                    source_type,
-                    source_id,
-                    text,
-                    embedding_json
-                ) VALUES (?, ?, ?, ?, ?)
-                """,
-                (
-                    f"policy:{index}",
-                    "policy",
-                    f"expense_policy:{index}",
+            for index, chunk in enumerate(chunks):
+                vector = embed_text(
                     chunk,
-                    json.dumps(vector.tolist()),
-                ),
-            )
+                    client=embedding_client,
+                    model=model,
+                )
+
+                connection.execute(
+                    """
+                    INSERT INTO rag_chunks (
+                        chunk_id,
+                        source_type,
+                        source_id,
+                        text,
+                        embedding_json
+                    ) VALUES (?, ?, ?, ?, ?)
+                    """,
+                    (
+                        f"policy:{index}",
+                        "policy",
+                        f"expense_policy:{index}",
+                        chunk,
+                        json.dumps(vector.tolist()),
+                    ),
+                )
 
     return len(chunks)
 
@@ -142,34 +144,35 @@ def index_receipt(
         model=model,
     )
 
-    with sqlite3.connect(db_path) as connection:
-        connection.execute(
-            """
-            DELETE FROM rag_chunks
-            WHERE source_type = 'receipt'
-              AND source_id = ?
-            """,
-            (receipt.receipt_id,),
-        )
+    with closing(sqlite3.connect(db_path)) as connection:
+        with connection:
+            connection.execute(
+                """
+                DELETE FROM rag_chunks
+                WHERE source_type = 'receipt'
+                  AND source_id = ?
+                """,
+                (receipt.receipt_id,),
+            )
 
-        connection.execute(
-            """
-            INSERT INTO rag_chunks (
-                chunk_id,
-                source_type,
-                source_id,
-                text,
-                embedding_json
-            ) VALUES (?, ?, ?, ?, ?)
-            """,
-            (
-                f"receipt:{receipt.receipt_id}",
-                "receipt",
-                receipt.receipt_id,
-                receipt_text,
-                json.dumps(vector.tolist()),
-            ),
-        )
+            connection.execute(
+                """
+                INSERT INTO rag_chunks (
+                    chunk_id,
+                    source_type,
+                    source_id,
+                    text,
+                    embedding_json
+                ) VALUES (?, ?, ?, ?, ?)
+                """,
+                (
+                    f"receipt:{receipt.receipt_id}",
+                    "receipt",
+                    receipt.receipt_id,
+                    receipt_text,
+                    json.dumps(vector.tolist()),
+                ),
+            )
 
 
 def retrieve(
@@ -191,7 +194,7 @@ def retrieve(
         model=model,
     )
 
-    with sqlite3.connect(db_path) as connection:
+    with closing(sqlite3.connect(db_path)) as connection:
         connection.row_factory = sqlite3.Row
 
         if source_type is None:

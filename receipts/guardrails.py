@@ -91,12 +91,6 @@ def validate_receipt_data(receipt: Receipt) -> GuardrailResult:
         if not item.description:
             reasons.append("Line item description is missing.")
 
-        expected_total = item.quantity * item.unit_price
-        if item.total_price != expected_total:
-            reasons.append(
-                f"Line item '{item.description}' total price ({item.total_price}) does not match quantity ({item.quantity}) * unit price ({item.unit_price})."
-            )
-
         line_item_sum += item.total_price
 
     calculated_total = line_item_sum + receipt.tax + receipt.tip

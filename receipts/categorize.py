@@ -1,30 +1,52 @@
-from .schema import Receipt
+import os
 
-CATEGORY_RULES = (
-    ("meals", ("restaurant", "cafe", "coffee", "pizza", "burger")),
-    ("travel", ("hotel", "airline", "uber", "taxi", "rideshare")),
-    ("office", ("office", "printer", "paper", "software")),
-    ("groceries", ("grocery", "market", "supermarket")),
-)
+from dotenv import load_dotenv
+from openai import OpenAI
+
+from .schema import CategoryDecision, Receipt
+
+load_dotenv()
 
 
-def categorize_receipt(receipt: Receipt) -> Receipt:
-    text = " ".join(
-        [receipt.vendor, *(item.description for item in receipt.line_items)]
-    ).lower()
+def create_openai_categorizer(
+    model: str = "gpt-4o-mini",
+):
+    client = OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-    for category, keywords in CATEGORY_RULES:
-        if any(keyword in text for keyword in keywords):
-            return receipt.model_copy(
-                update={
-                    "category": category,
-                    "confidence_score": 0.8,  # Assuming high confidence if a category is matched
-                }
-            )
+    def categorize_receipt(receipt: Receipt) -> Receipt:
+        text = " ".join(
+            f"- {item.description}: {item.total_price}" for item in receipt.line_items
+        )
 
-    return receipt.model_copy(
-        update={
-            "category": "other",
-            "confidence_score": 0.4,
-        }
-    )
+        response = client.chat.completions.parse(
+            model=model,
+            messages=[
+                {
+                    "role": "system",
+                    "content": (
+                        "Categorize the receipt using only the allowed "
+                        "categories: restaurant, travel, office, groceries, "
+                        "or other. Use vendor and item descriptions. "
+                        "Return a confidence score from 0 to 1."
+                    ),
+                },
+                {
+                    "role": "user",
+                    "content": (f"Vendor: {receipt.vendor}\nItems:\n{text}"),
+                },
+            ],
+            response_format=CategoryDecision,
+        )
+
+        decision = response.choices[0].message.parsed
+        if decision is None:
+            raise RuntimeError("Categorization returned no valid result")
+
+        return receipt.model_copy(
+            update={
+                "category": decision.category,
+                "confidence_score": decision.confidence_score,
+            }
+        )
+
+    return categorize_receipt

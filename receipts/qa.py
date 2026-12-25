@@ -2,6 +2,7 @@ import json
 import os
 import re
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from typing import Literal
 
@@ -47,6 +48,9 @@ def _validate_read_only_sql(sql: str) -> str:
     if not query:
         raise ValueError("SQL query is empty")
 
+    if query.endswith(";"):
+        query = query[:-1].rstrip()
+
     if ";" in query:
         raise ValueError("Only one SQL statement is allowed")
 
@@ -73,7 +77,7 @@ def _execute_read_only_sql(db_path: str, sql: str) -> list[dict]:
     query = _validate_read_only_sql(sql)
     database_uri = f"{Path(db_path).resolve().as_uri()}?mode=ro"
 
-    with sqlite3.connect(database_uri, uri=True) as connection:
+    with closing(sqlite3.connect(database_uri, uri=True)) as connection:
         connection.row_factory = sqlite3.Row
         rows = connection.execute(query).fetchall()
 
@@ -96,6 +100,9 @@ def _build_plan(
                     "'policy' for expense-policy rules, and 'both' when "
                     "both sources are needed. Generate only read-only "
                     "SELECT or WITH SQL against the receipts table. "
+                    "The total_amount column is stored as TEXT. Always "
+                    "use CAST(total_amount AS REAL) for numeric comparisons, "
+                    "ordering, sums, averages, or extrema. "
                     "Never modify data."
                 ),
             },

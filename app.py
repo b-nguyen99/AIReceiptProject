@@ -2,14 +2,12 @@ import os
 from pathlib import Path
 
 import streamlit as st
-
 from langgraph.types import Command
-
-from receipts.qa import answer_question
-from receipts.categorize import categorize_receipt
+from receipts.categorize import create_openai_categorizer
 from receipts.db import list_receipts
 from receipts.extract import create_openai_extractor
 from receipts.graph import build_workflow, initial_state
+from receipts.qa import answer_question
 
 st.set_page_config(
     page_title="Receipt Organizer",
@@ -35,7 +33,7 @@ if uploaded_file is not None:
     st.image(
         image_bytes,
         caption="Uploaded receipt",
-        width="stretch",
+        width=500,
     )
 
     process_receipt = st.button(
@@ -49,7 +47,7 @@ if "workflow" not in st.session_state:
     extractor = create_openai_extractor()
     st.session_state["workflow"] = build_workflow(
         extractor=extractor,
-        categorizer=categorize_receipt,
+        categorizer=create_openai_categorizer(),
     )
 
 if process_receipt:
@@ -74,9 +72,18 @@ if process_receipt:
     st.session_state["workflow_config"] = config
     st.session_state["workflow_result"] = result
 
-    st.write(result)
+
+def display_result(result: dict) -> None:
+    visible_result = {
+        key: value
+        for key, value in result.items()
+        if key != "image_bytes"
+    }
+    st.write(visible_result)
 
 if result is not None:
+    display_result(result)
+
     interrupts = result.get("__interrupt__", [])
 
     if interrupts:
@@ -101,7 +108,7 @@ if result is not None:
             )
 
             st.session_state["workflow_result"] = resumed
-            st.write(resumed)
+            display_result(resumed)
 
 
 st.divider()
