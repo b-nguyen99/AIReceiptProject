@@ -1,6 +1,5 @@
 import json
 import sqlite3
-from contextlib import closing
 from pathlib import Path
 
 from .schema import Receipt
@@ -8,7 +7,7 @@ from .schema import Receipt
 
 def init_db(db_path: str) -> None:
     Path(db_path).parent.mkdir(parents=True, exist_ok=True)
-    with closing(sqlite3.connect(db_path)) as connection:
+    with sqlite3.connect(db_path) as connection:
         connection.executescript(
             """
             CREATE TABLE IF NOT EXISTS receipts (
@@ -36,42 +35,41 @@ def save_receipt(db_path: str, receipt: Receipt, status: str) -> None:
         ensure_ascii=True,
     )
 
-    with closing(sqlite3.connect(db_path)) as connection:
-        with connection:
-            connection.execute(
-                """
-                INSERT OR REPLACE INTO receipts (
-                    receipt_id,
-                    vendor,
-                    receipt_date,
-                    total_amount,
-                    line_items_json,
-                    tax,
-                    tip,
-                    category,
-                    confidence_score,
-                    status
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-                """,
-                (
-                    receipt.receipt_id,
-                    receipt.vendor,
-                    receipt.date.isoformat(),
-                    str(receipt.total_amount),
-                    line_items_json,
-                    str(receipt.tax),
-                    str(receipt.tip),
-                    receipt.category,
-                    receipt.confidence_score,
-                    status,
-                ),
-            )
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            """
+            INSERT OR REPLACE INTO receipts (
+                receipt_id,
+                vendor,
+                receipt_date,
+                total_amount,
+                line_items_json,
+                tax,
+                tip,
+                category,
+                confidence_score,
+                status
+            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """,
+            (
+                receipt.receipt_id,
+                receipt.vendor,
+                receipt.date.isoformat(),
+                str(receipt.total_amount),
+                line_items_json,
+                str(receipt.tax),
+                str(receipt.tip),
+                receipt.category,
+                receipt.confidence_score,
+                status,
+            ),
+        )
 
 
 def list_receipts(db_path: str, limit: int = 50) -> list[dict]:
     init_db(db_path)
 
-    with closing(sqlite3.connect(db_path)) as connection:
+    with sqlite3.connect(db_path) as connection:
         connection.row_factory = sqlite3.Row
         rows = connection.execute(
             """

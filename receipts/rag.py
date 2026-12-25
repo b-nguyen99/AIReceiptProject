@@ -90,19 +90,18 @@ def index_policy(
 
     embedding_client = client or OpenAI(api_key=os.getenv("OPENAI_API_KEY"))
 
-    with closing(sqlite3.connect(db_path)) as connection:
-        with connection:
-            connection.execute("DELETE FROM rag_chunks WHERE source_type = 'policy'")
+    with closing(sqlite3.connect(db_path)) as connection, connection:
+        connection.execute("DELETE FROM rag_chunks WHERE source_type = 'policy'")
 
-            for index, chunk in enumerate(chunks):
-                vector = embed_text(
-                    chunk,
-                    client=embedding_client,
-                    model=model,
-                )
+        for index, chunk in enumerate(chunks):
+            vector = embed_text(
+                chunk,
+                client=embedding_client,
+                model=model,
+            )
 
-                connection.execute(
-                    """
+            connection.execute(
+                """
                     INSERT INTO rag_chunks (
                         chunk_id,
                         source_type,
@@ -111,14 +110,14 @@ def index_policy(
                         embedding_json
                     ) VALUES (?, ?, ?, ?, ?)
                     """,
-                    (
-                        f"policy:{index}",
-                        "policy",
-                        f"expense_policy:{index}",
-                        chunk,
-                        json.dumps(vector.tolist()),
-                    ),
-                )
+                (
+                    f"policy:{index}",
+                    "policy",
+                    f"expense_policy:{index}",
+                    chunk,
+                    json.dumps(vector.tolist()),
+                ),
+            )
 
     return len(chunks)
 
@@ -144,19 +143,18 @@ def index_receipt(
         model=model,
     )
 
-    with closing(sqlite3.connect(db_path)) as connection:
-        with connection:
-            connection.execute(
-                """
+    with closing(sqlite3.connect(db_path)) as connection, connection:
+        connection.execute(
+            """
                 DELETE FROM rag_chunks
                 WHERE source_type = 'receipt'
                   AND source_id = ?
                 """,
-                (receipt.receipt_id,),
-            )
+            (receipt.receipt_id,),
+        )
 
-            connection.execute(
-                """
+        connection.execute(
+            """
                 INSERT INTO rag_chunks (
                     chunk_id,
                     source_type,
@@ -165,14 +163,14 @@ def index_receipt(
                     embedding_json
                 ) VALUES (?, ?, ?, ?, ?)
                 """,
-                (
-                    f"receipt:{receipt.receipt_id}",
-                    "receipt",
-                    receipt.receipt_id,
-                    receipt_text,
-                    json.dumps(vector.tolist()),
-                ),
-            )
+            (
+                f"receipt:{receipt.receipt_id}",
+                "receipt",
+                receipt.receipt_id,
+                receipt_text,
+                json.dumps(vector.tolist()),
+            ),
+        )
 
 
 def retrieve(
